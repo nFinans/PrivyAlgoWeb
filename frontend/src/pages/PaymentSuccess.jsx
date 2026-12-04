@@ -126,17 +126,16 @@ export default function PaymentSuccess({ variant = "page", onClose, onHome }) {
           data-testid="success-subtext"
         >
           <span className="text-amber-300 font-semibold">PrivyAlgo</span>{" "}
-          ailesine hoş geldiniz. Kullanıcı adınız ve şifreniz{" "}
-          <span className="text-white">en geç 24 saat içinde</span>{" "}
-          ödeme sırasında belirttiğiniz e-posta adresine{" "}
-          <span className="text-teal-300">manuel olarak</span> gönderilecektir.
+          ailesine hoş geldiniz. Banka ve sunucu onayının ardından terminal hesabınız{" "}
+          <span className="text-teal-300">otomatik olarak</span> oluşturulacak; kullanıcı adınız, şifreniz ve giriş bağlantılarınız{" "}
+          <span className="text-white">dakikalar içinde</span> ödeme sırasında belirttiğiniz e-posta adresine gönderilecektir.
         </p>
 
         {/* Info strip */}
         <div className="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <InfoTile icon={Clock} label="Bekleme" value="≤ 24 saat" accent="#2dd4bf" />
-          <InfoTile icon={Mail} label="Teslim" value="E-posta" accent="#f59e0b" />
-          <InfoTile icon={CheckCircle2} label="Durum" value={verifying ? "Kontrol..." : "Ödendi"} accent="#a855f7" />
+          <InfoTile icon={Clock} label="Teslimat" value="Dakikalar içinde" accent="#2dd4bf" />
+          <InfoTile icon={Mail} label="Yöntem" value="Otomatik E-posta" accent="#f59e0b" />
+          <InfoTile icon={CheckCircle2} label="Durum" value={verifying ? "Kontrol..." : "Onaylandı"} accent="#a855f7" />
         </div>
 
         {/* Note */}
@@ -146,19 +145,19 @@ export default function PaymentSuccess({ variant = "page", onClose, onHome }) {
         >
           <Mail className="h-4 w-4 text-amber-400 mt-0.5 flex-shrink-0" />
           <p className="font-mono text-[12px] text-zinc-400 leading-relaxed">
-            E-postanız gelmezse <span className="text-amber-300">spam / promosyon</span>{" "}
-            klasörünüzü de kontrol edin. Sorularınız için{" "}
+            E-postanız birkaç dakika içinde gelmezse{" "}
+            <span className="text-amber-300">spam / promosyon</span> klasörünüzü kontrol edin.
+            Sorularınız için{" "}
             <a
-              href="mailto:nfinansarastirma@gmail.com"
+              href="mailto:destek@privyalgo.com"
               className="text-amber-400 hover:underline"
               data-testid="success-email-link"
             >
-              nfinansarastirma@gmail.com
+              destek@privyalgo.com
             </a>{" "}
             adresinden bize ulaşabilirsiniz.
           </p>
         </div>
-
         {/* Actions */}
         <div className="mt-8 flex flex-col sm:flex-row items-center gap-3">
           <button
