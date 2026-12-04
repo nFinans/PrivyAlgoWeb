@@ -22,10 +22,16 @@ from pydantic import BaseModel, ConfigDict, Field
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# Yerel SQLite Veritabanı (Harici bulut/DNS bağımlılığı yok)
-DB_PATH = ROOT_DIR / "orders.db"
+from automation import (  # noqa: E402
+    check_username_available,
+    extend_terminal_accounts,
+    get_plan_meta,
+    provision_terminal_accounts,
+    send_renewal_email,
+    send_welcome_email,
+)
 
-# Geçici abonelik form HTML deposu (8440 ve 8550 servisleri arasında paylaşılır)
+DB_PATH = ROOT_DIR / "orders.db"
 FORM_CACHE_DIR = Path("/tmp/privyalgo_iyzico_forms")
 FORM_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
@@ -63,13 +69,28 @@ def init_db() -> None:
                 payment_status TEXT,
                 created_at TEXT,
                 iyzico_token TEXT,
-                subscription_ref TEXT
+                subscription_ref TEXT,
+                expires_at TEXT,
+                provisioned INTEGER DEFAULT 0,
+                welcome_mail_sent INTEGER DEFAULT 0,
+                reminder_7d_sent INTEGER DEFAULT 0
             )
             """
         )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_orders_token ON orders(iyzico_token)"
-        )
+        # Mevcut tabloda eksik sütun varsa güvenle ekle
+        existing_cols = {r[1] for r in conn.execute("PRAGMA table_info(orders)").fetchall()}
+        migrations = [
+            ("expires_at", "TEXT"),
+            ("provisioned", "INTEGER DEFAULT 0"),
+            ("welcome_mail_sent", "INTEGER DEFAULT 0"),
+            ("reminder_7d_sent", "INTEGER DEFAULT 0"),
+        ]
+        for col, col_type in migrations:
+            if col not in existing_cols:
+                conn.execute(f"ALTER TABLE orders ADD COLUMN {col} {col_type}")
+
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_token ON orders(iyzico_token)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_subref ON orders(subscription_ref)")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS status_checks (
@@ -121,35 +142,27 @@ def _clean_base_url(url: str) -> str:
     return (url or 'api.iyzipay.com').strip().replace('https://', '').replace('http://', '').rstrip('/')
 
 
-# IYZICO Ayarları (iyzipay SDK HTTPSConnection için https:// olmadan)
 iyzico_options = {
     'api_key': os.environ.get('IYZICO_API_KEY', '').strip(),
     'secret_key': os.environ.get('IYZICO_SECRET_KEY', '').strip(),
     'base_url': _clean_base_url(os.environ.get('IYZICO_BASE_URL', 'api.iyzipay.com'))
 }
 
-# Plan ID -> .env Abonelik Referans Kodu Eşleşmesi
 PLAN_ENV_MAP = {
-    # BIST 6 Aylık
     "bist-6m": "IYZICO_PLAN_BIST_6M",
     "plan_g4J6Wi1MAafMB": "IYZICO_PLAN_BIST_6M",
     "sixMonth": "IYZICO_PLAN_BIST_6M",
-    # BIST Yıllık
     "bist-yearly": "IYZICO_PLAN_BIST_12M",
     "plan_JeXSEXRXPoExb": "IYZICO_PLAN_BIST_12M",
     "yearly": "IYZICO_PLAN_BIST_12M",
-    # WallStreet 6 Aylık
     "ws-6m": "IYZICO_PLAN_WS_6M",
     "plan_Qbox6n2EjRRLY": "IYZICO_PLAN_WS_6M",
     "6-aylik": "IYZICO_PLAN_WS_6M",
-    # WallStreet Yıllık
     "ws-yearly": "IYZICO_PLAN_WS_12M",
     "plan_QbVjw794ciU1n": "IYZICO_PLAN_WS_12M",
     "yillik": "IYZICO_PLAN_WS_12M",
-    # Hybrid 6 Aylık
     "hybrid-6m": "IYZICO_PLAN_HYBRID_6M",
     "plan_rkyZmqPnxJXEy": "IYZICO_PLAN_HYBRID_6M",
-    # Hybrid Yıllık
     "hybrid-yearly": "IYZICO_PLAN_HYBRID_12M",
     "plan_bQSeOmkWDoRl3": "IYZICO_PLAN_HYBRID_12M",
 }
@@ -263,6 +276,56 @@ def db_list_orders() -> List[Dict[str, Optional[str]]]:
         return [dict(r) for r in rows]
 
 
+def finalize_active_subscription(token: str, sub_ref: Optional[str]) -> None:
+    """Ödeme onaylandığında tek seferlik olarak hesabı açar ve hoş geldin mailini gönderir."""
+    db_update_order_status(token, "Abonelik Aktif", sub_ref)
+    with get_db_conn() as conn:
+        row = conn.execute("SELECT * FROM orders WHERE iyzico_token = ?", (token,)).fetchone()
+        if not row:
+            return
+        order = dict(row)
+
+    targets, months = get_plan_meta(order.get("planId") or "", order.get("planName") or "")
+    expires_str = order.get("expires_at")
+
+    if not order.get("provisioned"):
+        try:
+            expires_str = provision_terminal_accounts(
+                username=order["terminal_username"],
+                password=order["terminal_password"],
+                targets=targets,
+                months=months,
+            )
+            with get_db_conn() as conn:
+                conn.execute(
+                    "UPDATE orders SET provisioned = 1, expires_at = ?, reminder_7d_sent = 0 WHERE id = ?",
+                    (expires_str, order["id"]),
+                )
+                conn.commit()
+        except Exception as e:
+            logging.exception(f"Otomatik hesap açma hatası (order_id={order['id']}): {e}")
+
+    if not order.get("welcome_mail_sent") and order.get("email"):
+        try:
+            full_name = f"{order.get('name') or ''} {order.get('surname') or ''}".strip()
+            sent = send_welcome_email(
+                to_email=order["email"],
+                full_name=full_name,
+                plan_name=order.get("planName") or "PrivyAlgo",
+                targets=targets,
+                username=order.get("terminal_username") or "",
+                password=order.get("terminal_password") or "",
+                expires_str=expires_str or "",
+                price=order.get("price") or "",
+            )
+            if sent:
+                with get_db_conn() as conn:
+                    conn.execute("UPDATE orders SET welcome_mail_sent = 1 WHERE id = ?", (order["id"],))
+                    conn.commit()
+        except Exception as e:
+            logging.exception(f"Hoş geldin maili hatası (order_id={order['id']}): {e}")
+
+
 @api_router.get("/")
 async def root():
     return {"message": "PrivyAlgo Subscription API Ready"}
@@ -303,6 +366,12 @@ async def initialize_payment(request: PaymentRequest, http_req: Request):
                 status_code=400,
                 detail=f"Seçilen plan ({request.planId}) için iyzico abonelik referans kodu bulunamadı."
             )
+
+        # Ödeme başlamadan kullanıcı adı çakışma kontrolü
+        targets, _ = get_plan_meta(request.planId, request.planName)
+        ok_user, err_user = check_username_available(request.username, targets)
+        if not ok_user:
+            raise HTTPException(status_code=400, detail=err_user)
 
         full_address = f"{request.address}, {request.district} / {request.city}"
         conversation_id = f"SUB-{uuid.uuid4().hex[:8]}"
@@ -371,8 +440,8 @@ async def initialize_payment(request: PaymentRequest, http_req: Request):
             "planId": request.planId,
             "planName": request.planName,
             "price": request.price,
-            "terminal_username": request.username,
-            "terminal_password": request.password,
+            "terminal_username": request.username.strip(),
+            "terminal_password": request.password.strip(),
             "payment_status": "Abonelik Başlatıldı",
             "created_at": datetime.now(timezone.utc).isoformat(),
             "iyzico_token": token,
@@ -385,11 +454,7 @@ async def initialize_payment(request: PaymentRequest, http_req: Request):
             logging.exception(f"Sipariş DB Kayıt Hatası (ödeme akışı kesilmedi): {db_err}")
 
         payment_url = result.get('paymentPageUrl') or f"/api/payment/form/{token}"
-        return {
-            "status": "success",
-            "paymentPageUrl": payment_url,
-            "token": token
-        }
+        return {"status": "success", "paymentPageUrl": payment_url, "token": token}
 
     except HTTPException:
         raise
@@ -420,46 +485,19 @@ async def render_subscription_form(token: str):
     <title>Güvenli Abonelik Ödemesi · PrivyAlgo</title>
     <style>
         body {{
-            margin: 0;
-            min-height: 100vh;
-            background: #090c12;
-            color: #e5e7eb;
+            margin: 0; min-height: 100vh; background: #090c12; color: #e5e7eb;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 28px 16px;
+            display: flex; flex-direction: column; align-items: center; padding: 28px 16px;
         }}
         .wrap {{
-            width: 100%;
-            max-width: 560px;
-            background: #0f141e;
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 16px;
-            padding: 24px;
-            box-shadow: 0 25px 70px rgba(0,0,0,0.6);
+            width: 100%; max-width: 560px; background: #0f141e;
+            border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;
+            padding: 24px; box-shadow: 0 25px 70px rgba(0,0,0,0.6);
         }}
-        .head {{
-            text-align: center;
-            margin-bottom: 18px;
-        }}
-        .badge {{
-            font-size: 11px;
-            letter-spacing: 0.2em;
-            color: #2dd4bf;
-            text-transform: uppercase;
-            font-weight: 700;
-        }}
-        h1 {{
-            margin: 8px 0 4px;
-            font-size: 20px;
-            color: #ffffff;
-        }}
-        p {{
-            margin: 0;
-            font-size: 12px;
-            color: #94a3b8;
-        }}
+        .head {{ text-align: center; margin-bottom: 18px; }}
+        .badge {{ font-size: 11px; letter-spacing: 0.2em; color: #2dd4bf; text-transform: uppercase; font-weight: 700; }}
+        h1 {{ margin: 8px 0 4px; font-size: 20px; color: #ffffff; }}
+        p {{ margin: 0; font-size: 12px; color: #94a3b8; }}
     </style>
 </head>
 <body>
@@ -488,8 +526,7 @@ async def payment_callback(http_req: Request):
             token = parsed["token"][0].strip()
         else:
             try:
-                j = json.loads(raw_body)
-                token = str(j.get("token", "")).strip()
+                token = str(json.loads(raw_body).get("token", "")).strip()
             except Exception:
                 token = ""
 
@@ -504,7 +541,7 @@ async def payment_callback(http_req: Request):
         sub_ref = sub_data.get('referenceCode')
 
         if result.get('status') == 'success' and sub_status == 'ACTIVE':
-            db_update_order_status(token, "Abonelik Aktif", sub_ref)
+            finalize_active_subscription(token, sub_ref)
             return RedirectResponse(url=f"/odeme-basarili?token={token}", status_code=303)
         else:
             err_msg = result.get('errorMessage') or sub_status or 'Ödeme tamamlanamadı'
@@ -539,17 +576,16 @@ async def verify_payment(data: VerifyPaymentRequest):
         sub_ref = sub_data.get('referenceCode')
 
         if result.get('status') == 'success' and sub_status == 'ACTIVE':
-            db_update_order_status(data.token, "Abonelik Aktif", sub_ref)
+            finalize_active_subscription(data.token, sub_ref)
             return {
                 "status": "success",
                 "subscriptionReferenceCode": sub_ref,
-                "message": "Abonelik başarıyla onaylandı ve veritabanı güncellendi."
+                "message": "Abonelik onaylandı, hesabınız oluşturuldu ve giriş bilgileriniz e-posta adresinize gönderildi."
             }
-        else:
-            return {
-                "status": "failure",
-                "message": result.get("errorMessage") or "Abonelik henüz tamamlanmadı veya başarısız."
-            }
+        return {
+            "status": "failure",
+            "message": result.get("errorMessage") or "Abonelik henüz tamamlanmadı veya başarısız."
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -561,7 +597,38 @@ async def iyzico_subscription_webhook(http_req: Request):
         payload = await http_req.json()
     except Exception:
         payload = {"raw": (await http_req.body()).decode("utf-8", errors="ignore")}
+
     logging.info(f"IYZICO SUBSCRIPTION WEBHOOK: {json.dumps(payload, ensure_ascii=False)}")
+    event_type = (payload.get("iyziEventType") or "").lower()
+    sub_ref = payload.get("subscriptionReferenceCode")
+
+    if sub_ref and event_type == "subscription.order.success":
+        with get_db_conn() as conn:
+            row = conn.execute("SELECT * FROM orders WHERE subscription_ref = ? ORDER BY id DESC LIMIT 1", (sub_ref,)).fetchone()
+        if row:
+            order = dict(row)
+            targets, months = get_plan_meta(order.get("planId") or "", order.get("planName") or "")
+            try:
+                new_exp = extend_terminal_accounts(order["terminal_username"], targets, months)
+                with get_db_conn() as conn:
+                    conn.execute(
+                        "UPDATE orders SET payment_status = 'Abonelik Aktif', expires_at = ?, reminder_7d_sent = 0 WHERE id = ?",
+                        (new_exp, order["id"]),
+                    )
+                    conn.commit()
+                full_name = f"{order.get('name') or ''} {order.get('surname') or ''}".strip()
+                send_renewal_email(order["email"], full_name, order.get("planName") or "PrivyAlgo", new_exp)
+            except Exception as e:
+                logging.exception(f"Webhook yenileme hatası: {e}")
+
+    elif sub_ref and "failure" in event_type:
+        with get_db_conn() as conn:
+            conn.execute(
+                "UPDATE orders SET payment_status = 'Yenileme Başarısız' WHERE subscription_ref = ?",
+                (sub_ref,),
+            )
+            conn.commit()
+
     return {"status": "received"}
 
 
@@ -576,7 +643,6 @@ async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)
         )
     try:
         orders = db_list_orders()
-
         rows_html = ""
         for o in orders:
             st = o.get('payment_status') or ''
@@ -597,6 +663,9 @@ async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)
             price = html.escape(str(o.get('price') or ''))
             t_user = html.escape(o.get('terminal_username') or '')
             t_pass = html.escape(o.get('terminal_password') or '')
+            exp = html.escape((o.get('expires_at') or '-')[:10])
+            prov = "✅" if o.get('provisioned') else "⏳"
+            mail = "✅" if o.get('welcome_mail_sent') else "⏳"
             st_esc = html.escape(st)
 
             rows_html += f"""
@@ -604,28 +673,21 @@ async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)
                 <td class="px-4 py-3 font-mono text-xs text-zinc-400">{created}</td>
                 <td class="px-4 py-3 font-medium text-white">{full_name}</td>
                 <td class="px-4 py-3 text-zinc-300 text-xs">{email}<br/><span class="text-zinc-500">{gsm}</span></td>
-                <td class="px-4 py-3 font-mono text-xs text-amber-300">{plan_name}</td>
+                <td class="px-4 py-3 font-mono text-xs text-amber-300">{plan_name}<br/><span class="text-zinc-500">Bitiş: {exp}</span></td>
                 <td class="px-4 py-3 font-mono text-white font-bold">{price} TL</td>
                 <td class="px-4 py-3 font-mono text-xs text-teal-300 bg-teal-950/20 rounded">
                     Kullanıcı: <b>{t_user}</b><br/>
-                    Şifre: <span class="text-amber-400">{t_pass}</span>
+                    Şifre: <span class="text-amber-400">{t_pass}</span><br/>
+                    <span class="text-zinc-400">Hesap:{prov} Mail:{mail}</span>
                 </td>
                 <td class="px-4 py-3">
-                    <span class="px-2.5 py-1 rounded-full text-[10px] font-mono border {status_color}">
-                        {st_esc}
-                    </span>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-mono border {status_color}">{st_esc}</span>
                 </td>
-            </tr>
-            """
+            </tr>"""
 
-        html_content = f"""
-        <!DOCTYPE html>
+        html_content = f"""<!DOCTYPE html>
         <html lang="tr" class="dark">
-        <head>
-            <meta charset="UTF-8">
-            <title>PrivyAlgo - Admin Sipariş Paneli</title>
-            <script src="https://cdn.tailwindcss.com"></script>
-        </head>
+        <head><meta charset="UTF-8"><title>PrivyAlgo - Admin Sipariş Paneli</title><script src="https://cdn.tailwindcss.com"></script></head>
         <body class="bg-zinc-950 text-zinc-100 min-h-screen p-6 lg:p-10 font-sans">
             <div class="max-w-7xl mx-auto">
                 <div class="flex items-center justify-between mb-8 pb-6 border-b border-white/10">
@@ -637,7 +699,6 @@ async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)
                         Toplam Kayıt: <span class="text-amber-400 font-bold">{len(orders)}</span>
                     </div>
                 </div>
-
                 <div class="bg-zinc-900/60 border border-white/10 rounded-2xl overflow-hidden shadow-2xl backdrop-blur">
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
@@ -648,7 +709,7 @@ async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)
                                     <th class="px-4 py-3">İletişim</th>
                                     <th class="px-4 py-3">Seçilen Paket</th>
                                     <th class="px-4 py-3">Tutar</th>
-                                    <th class="px-4 py-3">Terminal Bilgileri</th>
+                                    <th class="px-4 py-3">Terminal & Otomasyon</th>
                                     <th class="px-4 py-3">Durum</th>
                                 </tr>
                             </thead>
@@ -659,9 +720,7 @@ async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)
                     </div>
                 </div>
             </div>
-        </body>
-        </html>
-        """
+        </body></html>"""
         return HTMLResponse(content=html_content)
     except Exception as e:
         logging.exception(f"Admin Paneli Hatası: {e}")
@@ -669,7 +728,6 @@ async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)
 
 
 app.include_router(api_router)
-
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -677,8 +735,4 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
