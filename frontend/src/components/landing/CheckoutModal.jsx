@@ -27,7 +27,7 @@ const COUNTRY_CODES = [
 
 export default function CheckoutModal({ plan, onClose }) {
   const { t } = useTranslation();
-  const IS_PAYMENT_ACTIVE = false;
+  const IS_PAYMENT_ACTIVE = true;
 
   const [formData, setFormData] = useState({
     name: "", surname: "", email: "", countryCode: "+90", manualCountryCode: "",
