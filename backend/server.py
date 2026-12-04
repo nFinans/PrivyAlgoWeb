@@ -3,26 +3,27 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import HTMLResponse, RedirectResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
+import html
+import json
+import logging
 import os
 import re
+import sqlite3
 import time
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-from urllib.parse import parse_qs
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, List, Optional
+from urllib.parse import parse_qs
+
 import iyzipay
-import json
-import httpx
+from pydantic import BaseModel, ConfigDict, Field
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# Supabase Ayarları
-SUPABASE_URL = os.environ.get('SUPABASE_URL', 'https://ypdtlbmizmqaagskfnlm.supabase.co/rest/v1/').rstrip('/')
-SUPABASE_KEY = os.environ.get('SUPABASE_KEY', os.environ.get('SUPABASE_SERVICE_ROLE_KEY', ''))
+# Yerel SQLite Veritabanı (Harici bulut/DNS bağımlılığı yok)
+DB_PATH = ROOT_DIR / "orders.db"
 
 # Geçici abonelik form HTML deposu (8440 ve 8550 servisleri arasında paylaşılır)
 FORM_CACHE_DIR = Path("/tmp/privyalgo_iyzico_forms")
@@ -32,6 +33,56 @@ TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 security = HTTPBasic()
+
+
+def get_db_conn() -> sqlite3.Connection:
+    conn = sqlite3.connect(str(DB_PATH), timeout=15)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -> None:
+    with get_db_conn() as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS orders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id TEXT,
+                name TEXT,
+                surname TEXT,
+                email TEXT,
+                gsmNumber TEXT,
+                identityNumber TEXT,
+                address TEXT,
+                planId TEXT,
+                planName TEXT,
+                price TEXT,
+                terminal_username TEXT,
+                terminal_password TEXT,
+                payment_status TEXT,
+                created_at TEXT,
+                iyzico_token TEXT,
+                subscription_ref TEXT
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_orders_token ON orders(iyzico_token)"
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS status_checks (
+                id TEXT PRIMARY KEY,
+                client_name TEXT,
+                timestamp TEXT
+            )
+            """
+        )
+        conn.commit()
+
+
+init_db()
 
 
 class StatusCheck(BaseModel):
@@ -148,7 +199,6 @@ def parse_iyzico_response(resp) -> dict:
 def save_form_html(token: str, form_content: str) -> None:
     if not TOKEN_RE.match(token):
         return
-    # 2 saatten eski geçici formları temizle
     now = time.time()
     for p in FORM_CACHE_DIR.glob("*.html"):
         try:
@@ -159,16 +209,58 @@ def save_form_html(token: str, form_content: str) -> None:
     (FORM_CACHE_DIR / f"{token}.html").write_text(form_content, encoding="utf-8")
 
 
-async def update_order_status(token: str, status_text: str) -> None:
-    update_url = f"{SUPABASE_URL}/orders?iyzico_token=eq.{token}"
-    headers = {
-        "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
-        "Content-Type": "application/json",
-        "Prefer": "return=representation"
-    }
-    async with httpx.AsyncClient() as client:
-        await client.patch(update_url, json={"payment_status": status_text}, headers=headers)
+def db_insert_order(order_record: Dict[str, Optional[str]]) -> None:
+    with get_db_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO orders (
+                order_id, name, surname, email, gsmNumber, identityNumber,
+                address, planId, planName, price, terminal_username,
+                terminal_password, payment_status, created_at, iyzico_token,
+                subscription_ref
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                order_record.get("order_id"),
+                order_record.get("name"),
+                order_record.get("surname"),
+                order_record.get("email"),
+                order_record.get("gsmNumber"),
+                order_record.get("identityNumber"),
+                order_record.get("address"),
+                order_record.get("planId"),
+                order_record.get("planName"),
+                order_record.get("price"),
+                order_record.get("terminal_username"),
+                order_record.get("terminal_password"),
+                order_record.get("payment_status"),
+                order_record.get("created_at"),
+                order_record.get("iyzico_token"),
+                order_record.get("subscription_ref"),
+            ),
+        )
+        conn.commit()
+
+
+def db_update_order_status(token: str, status_text: str, subscription_ref: Optional[str] = None) -> None:
+    with get_db_conn() as conn:
+        if subscription_ref:
+            conn.execute(
+                "UPDATE orders SET payment_status = ?, subscription_ref = ? WHERE iyzico_token = ?",
+                (status_text, subscription_ref, token),
+            )
+        else:
+            conn.execute(
+                "UPDATE orders SET payment_status = ? WHERE iyzico_token = ?",
+                (status_text, token),
+            )
+        conn.commit()
+
+
+def db_list_orders() -> List[Dict[str, Optional[str]]]:
+    with get_db_conn() as conn:
+        rows = conn.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
+        return [dict(r) for r in rows]
 
 
 @api_router.get("/")
@@ -178,38 +270,27 @@ async def root():
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-
-    url = f"{SUPABASE_URL}/status_checks"
-    headers = {
-        "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
-        "Content-Type": "application/json",
-        "Prefer": "return=representation"
-    }
-    async with httpx.AsyncClient() as client:
-        await client.post(url, json=doc, headers=headers)
+    status_obj = StatusCheck(**input.model_dump())
+    with get_db_conn() as conn:
+        conn.execute(
+            "INSERT INTO status_checks (id, client_name, timestamp) VALUES (?, ?, ?)",
+            (status_obj.id, status_obj.client_name, status_obj.timestamp.isoformat()),
+        )
+        conn.commit()
     return status_obj
 
 
 @api_router.get("/status", response_model=List[StatusCheck])
 async def get_status_checks():
-    url = f"{SUPABASE_URL}/status_checks?select=*"
-    headers = {
-        "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
-        "Content-Type": "application/json"
-    }
-    async with httpx.AsyncClient() as client:
-        response = await client.get(url, headers=headers)
-        status_checks = response.json() if response.status_code == 200 else []
-    for check in status_checks:
-        if isinstance(check.get('timestamp'), str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    return status_checks
+    with get_db_conn() as conn:
+        rows = conn.execute("SELECT id, client_name, timestamp FROM status_checks").fetchall()
+    result = []
+    for r in rows:
+        item = dict(r)
+        if isinstance(item.get("timestamp"), str):
+            item["timestamp"] = datetime.fromisoformat(item["timestamp"])
+        result.append(item)
+    return result
 
 
 # 1. ADIM: Abonelik Ödeme Formunu Başlatma
@@ -228,7 +309,6 @@ async def initialize_payment(request: PaymentRequest, http_req: Request):
         gsm_clean = normalize_gsm(request.gsmNumber)
         tc_clean = normalize_identity(request.identityNumber)
 
-        # Callback her zaman ana backend callback ucuna gelir
         callback_url = os.environ.get(
             "IYZICO_CALLBACK_URL",
             "https://www.privyalgo.com/api/payment/callback"
@@ -280,7 +360,6 @@ async def initialize_payment(request: PaymentRequest, http_req: Request):
         if token and form_content:
             save_form_html(token, form_content)
 
-        # Supabase'e "Abonelik Başlatıldı" olarak kaydet
         order_record = {
             "order_id": conversation_id,
             "name": request.name,
@@ -296,18 +375,14 @@ async def initialize_payment(request: PaymentRequest, http_req: Request):
             "terminal_password": request.password,
             "payment_status": "Abonelik Başlatıldı",
             "created_at": datetime.now(timezone.utc).isoformat(),
-            "iyzico_token": token
+            "iyzico_token": token,
+            "subscription_ref": None,
         }
 
-        url = f"{SUPABASE_URL}/orders"
-        headers = {
-            "apikey": SUPABASE_KEY,
-            "Authorization": f"Bearer {SUPABASE_KEY}",
-            "Content-Type": "application/json",
-            "Prefer": "return=representation"
-        }
-        async with httpx.AsyncClient() as client:
-            await client.post(url, json=order_record, headers=headers)
+        try:
+            db_insert_order(order_record)
+        except Exception as db_err:
+            logging.exception(f"Sipariş DB Kayıt Hatası (ödeme akışı kesilmedi): {db_err}")
 
         payment_url = result.get('paymentPageUrl') or f"/api/payment/form/{token}"
         return {
@@ -402,7 +477,7 @@ async def render_subscription_form(token: str):
     return HTMLResponse(content=page)
 
 
-# 2. ADIM: iyzico Ödeme Sonrası POST Callback (Tarayıcıyı /odeme-basarili sayfasına yönlendirir)
+# 2. ADIM: iyzico Ödeme Sonrası POST Callback
 @api_router.api_route("/payment/callback", methods=["POST", "GET"])
 async def payment_callback(http_req: Request):
     token = http_req.query_params.get("token", "").strip()
@@ -426,19 +501,21 @@ async def payment_callback(http_req: Request):
         result = parse_iyzico_response(resp)
         sub_data = result.get('data') or {}
         sub_status = (sub_data.get('subscriptionStatus') or '').upper()
+        sub_ref = sub_data.get('referenceCode')
 
         if result.get('status') == 'success' and sub_status == 'ACTIVE':
-            await update_order_status(token, "Abonelik Aktif")
+            db_update_order_status(token, "Abonelik Aktif", sub_ref)
             return RedirectResponse(url=f"/odeme-basarili?token={token}", status_code=303)
         else:
             err_msg = result.get('errorMessage') or sub_status or 'Ödeme tamamlanamadı'
             logging.warning(f"Abonelik Callback Basarisiz: token={token} detail={result}")
-            await update_order_status(token, f"Başarısız ({err_msg[:40]})")
+            db_update_order_status(token, f"Başarısız ({err_msg[:40]})")
+            safe_err = html.escape(str(err_msg))
             return HTMLResponse(
                 content=f"""<!DOCTYPE html><html lang="tr"><body style="background:#090c12;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px;">
                 <div style="max-width:460px;background:#111827;border:1px solid #ef444455;border-radius:16px;padding:32px;">
                     <h2 style="color:#f87171;margin-top:0;">Ödeme Tamamlanamadı</h2>
-                    <p style="color:#cbd5e1;font-size:14px;">{err_msg}</p>
+                    <p style="color:#cbd5e1;font-size:14px;">{safe_err}</p>
                     <a href="/" style="display:inline-block;margin-top:16px;padding:10px 20px;background:#f59e0b;color:#000;border-radius:8px;text-decoration:none;font-weight:700;">Anasayfaya Dön</a>
                 </div></body></html>""",
                 status_code=200
@@ -459,12 +536,13 @@ async def verify_payment(data: VerifyPaymentRequest):
         result = parse_iyzico_response(resp)
         sub_data = result.get('data') or {}
         sub_status = (sub_data.get('subscriptionStatus') or '').upper()
+        sub_ref = sub_data.get('referenceCode')
 
         if result.get('status') == 'success' and sub_status == 'ACTIVE':
-            await update_order_status(data.token, "Abonelik Aktif")
+            db_update_order_status(data.token, "Abonelik Aktif", sub_ref)
             return {
                 "status": "success",
-                "subscriptionReferenceCode": sub_data.get("referenceCode"),
+                "subscriptionReferenceCode": sub_ref,
                 "message": "Abonelik başarıyla onaylandı ve veritabanı güncellendi."
             }
         else:
@@ -476,7 +554,7 @@ async def verify_payment(data: VerifyPaymentRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# 4. ADIM: Otomatik Yenileme Webhook Alıcısı (iyzico panelinden tanımlanabilir)
+# 4. ADIM: Otomatik Yenileme Webhook Alıcısı
 @api_router.post("/payment/iyzico-webhook")
 async def iyzico_subscription_webhook(http_req: Request):
     try:
@@ -487,7 +565,7 @@ async def iyzico_subscription_webhook(http_req: Request):
     return {"status": "received"}
 
 
-# ADMIN SİPARİŞ PANELİ ROTASI
+# ADMIN SİPARİŞ PANELİ ROTASI (Yerel SQLite)
 @api_router.get("/admin/orders", response_class=HTMLResponse)
 async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)):
     if credentials.username != "nFinans" or credentials.password != "Gs1905uA":
@@ -497,19 +575,11 @@ async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)
             headers={"WWW-Authenticate": "Basic"},
         )
     try:
-        url = f"{SUPABASE_URL}/orders?select=*&order=id.desc"
-        headers = {
-            "apikey": SUPABASE_KEY,
-            "Authorization": f"Bearer {SUPABASE_KEY}",
-            "Content-Type": "application/json"
-        }
-        async with httpx.AsyncClient() as client:
-            response = await client.get(url, headers=headers)
-            orders = response.json() if response.status_code == 200 else []
+        orders = db_list_orders()
 
         rows_html = ""
         for o in orders:
-            st = o.get('payment_status', '')
+            st = o.get('payment_status') or ''
             is_ok = st in ("Ödeme Başarılı", "Abonelik Aktif")
             is_fail = "Başarısız" in st
             if is_ok:
@@ -518,20 +588,31 @@ async def get_admin_orders(credentials: HTTPBasicCredentials = Depends(security)
                 status_color = "bg-red-500/10 text-red-400 border-red-500/30"
             else:
                 status_color = "bg-amber-500/10 text-amber-400 border-amber-500/30"
+
+            created = html.escape((o.get('created_at') or '')[:19].replace('T', ' '))
+            full_name = html.escape(f"{o.get('name') or ''} {o.get('surname') or ''}".strip())
+            email = html.escape(o.get('email') or '')
+            gsm = html.escape(o.get('gsmNumber') or '')
+            plan_name = html.escape(o.get('planName') or '')
+            price = html.escape(str(o.get('price') or ''))
+            t_user = html.escape(o.get('terminal_username') or '')
+            t_pass = html.escape(o.get('terminal_password') or '')
+            st_esc = html.escape(st)
+
             rows_html += f"""
             <tr class="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-                <td class="px-4 py-3 font-mono text-xs text-zinc-400">{o.get('created_at', '')[:19].replace('T', ' ')}</td>
-                <td class="px-4 py-3 font-medium text-white">{o.get('name', '')} {o.get('surname', '')}</td>
-                <td class="px-4 py-3 text-zinc-300 text-xs">{o.get('email', '')}<br/><span class="text-zinc-500">{o.get('gsmNumber', '')}</span></td>
-                <td class="px-4 py-3 font-mono text-xs text-amber-300">{o.get('planName', '')}</td>
-                <td class="px-4 py-3 font-mono text-white font-bold">{o.get('price', '')} TL</td>
+                <td class="px-4 py-3 font-mono text-xs text-zinc-400">{created}</td>
+                <td class="px-4 py-3 font-medium text-white">{full_name}</td>
+                <td class="px-4 py-3 text-zinc-300 text-xs">{email}<br/><span class="text-zinc-500">{gsm}</span></td>
+                <td class="px-4 py-3 font-mono text-xs text-amber-300">{plan_name}</td>
+                <td class="px-4 py-3 font-mono text-white font-bold">{price} TL</td>
                 <td class="px-4 py-3 font-mono text-xs text-teal-300 bg-teal-950/20 rounded">
-                    Kullanıcı: <b>{o.get('terminal_username', '')}</b><br/>
-                    Şifre: <span class="text-amber-400">{o.get('terminal_password', '')}</span>
+                    Kullanıcı: <b>{t_user}</b><br/>
+                    Şifre: <span class="text-amber-400">{t_pass}</span>
                 </td>
                 <td class="px-4 py-3">
                     <span class="px-2.5 py-1 rounded-full text-[10px] font-mono border {status_color}">
-                        {st}
+                        {st_esc}
                     </span>
                 </td>
             </tr>
