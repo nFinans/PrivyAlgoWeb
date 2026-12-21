@@ -66,7 +66,7 @@ export default function MarketsInsights() {
             </h3>
             <span className="text-[10px] font-mono text-teal-400 flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-teal-400 dot-pulse" />
-              CANLI
+              AKTİF
             </span>
           </div>
 
