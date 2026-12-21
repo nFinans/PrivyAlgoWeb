@@ -21,7 +21,7 @@ export default function IadeIptalSartlari() {
         gayrimaddi mallara ilişkin sözleşmeler") kapsamındadır. 
       </p>
       <p>
-        Bu sebeple; sistemimize abone olup dijital erişim hakkını (indikatörler, canlı veriler, algoritmalar)
+        Bu sebeple; sistemimize abone olup dijital erişim hakkını (indikatörler, kantitatif veriler, algoritmalar)
         elde ettiğiniz andan itibaren <strong>iade (cayma hakkı) talep etmeniz mevzuat gereği mümkün değildir.</strong>
       </p>
 
