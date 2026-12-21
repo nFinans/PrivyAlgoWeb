@@ -17,7 +17,7 @@ export default function Technology() {
 
   const stats = [
     { value: "1.2M+", label: t("tech_stat1_lbl"), icon: Cpu },
-    { value: "<60ms", label: t("tech_stat2_lbl"), icon: Zap },
+    { value: "%99.9", label: t("tech_stat2_lbl"), icon: Zap },
     { value: "24/7", label: t("tech_stat3_lbl"), icon: Database },
     { value: "TLS 1.3", label: t("tech_stat4_lbl"), icon: Shield },
   ];
@@ -36,7 +36,7 @@ export default function Technology() {
               <span className="text-amber-400 text-glow-amber">{t("tech_title_2")}</span>
             </h2>
             <p className="mt-5 text-zinc-400 text-base leading-relaxed">
-              {t("tech_desc_1")} <span className="text-amber-300">Option Chain Analytics</span>{t("tech_desc_2")} <span className="text-teal-300">Global Markets (US Equities, Indexes & Crypto) Option Data</span>{t("tech_desc_3")} <span className="text-purple-300">Deribit</span>{t("tech_desc_4")} <span className="text-teal-300">BIST veri seti</span> {t("tech_desc_5")}
+              {t("tech_desc_1")} <span className="text-amber-300">Option Chain Analytics</span>{t("tech_desc_2")} <span className="text-teal-300">Global Markets (US Equities, Indexes & Crypto) Option Data</span>{t("tech_desc_3")} <span className="text-purple-300">Crypto Options</span>{t("tech_desc_4")} <span className="text-teal-300">BIST veri seti</span> {t("tech_desc_5")}
             </p>
 
             <div className="mt-8 grid grid-cols-2 gap-3">
@@ -105,7 +105,7 @@ export default function Technology() {
 
                 <div className="mt-6 flex items-center justify-between border-t border-white/5 pt-4 font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500">
                   <span>throughput</span><span className="text-amber-400">1.24M evt/s</span>
-                  <span>latency</span><span className="text-teal-400">42ms</span>
+                  <span>engine</span><span className="text-teal-400">optimal</span>
                 </div>
               </div>
             </div>
