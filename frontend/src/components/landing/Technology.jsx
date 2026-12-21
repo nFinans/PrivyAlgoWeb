@@ -36,7 +36,7 @@ export default function Technology() {
               <span className="text-amber-400 text-glow-amber">{t("tech_title_2")}</span>
             </h2>
             <p className="mt-5 text-zinc-400 text-base leading-relaxed">
-              {t("tech_desc_1")} <span className="text-amber-300">Opra Option Chain</span>{t("tech_desc_2")} <span className="text-teal-300">Alpaca</span>{t("tech_desc_3")} <span className="text-purple-300">Deribit</span>{t("tech_desc_4")} <span className="text-teal-300">BIST veri seti</span> {t("tech_desc_5")}
+              {t("tech_desc_1")} <span className="text-amber-300">Option Chain Analytics</span>{t("tech_desc_2")} <span className="text-teal-300">Global Markets (US Equities, Indexes & Crypto) Option Data</span>{t("tech_desc_3")} <span className="text-purple-300">Deribit</span>{t("tech_desc_4")} <span className="text-teal-300">BIST veri seti</span> {t("tech_desc_5")}
             </p>
 
             <div className="mt-8 grid grid-cols-2 gap-3">
