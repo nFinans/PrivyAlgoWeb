@@ -20,7 +20,7 @@
         <meta property="og:locale" content="tr_TR" />
         <meta property="og:site_name" content="PrivyAlgo · BIST + WallStreet" />
         <meta property="og:title" content="PrivyAlgo Terminal · BIST + WallStreet Hibrit Kantitatif Analiz" />
-        <meta property="og:description" content="İki piyasa, tek terminal. BIST için TF AL/SAT ve Hedge Wall; Wall Street için Net GEX, Vanna, 0DTE ve Buble Map. Görünmez veriyi görünür kılan algoritma." />
+        <meta property="og:description" content="İki piyasa, tek terminal. BIST için Akış Analizleri (+/- Akış) ve Hedge Wall; Wall Street için Net GEX, Vanna, 0DTE ve Buble Map. Görünmez veriyi görünür kılan algoritma." />
         <meta property="og:url" content="https://privyalgo.com/" />
         <meta property="og:image" content="https://privyalgo.com/og-cover.png" />
         <meta property="og:image:secure_url" content="https://privyalgo.com/og-cover.png" />
@@ -39,12 +39,12 @@
         <meta name="twitter:site" content="@nFinans_X" />
         <meta name="twitter:creator" content="@nFinans_X" />
         <meta name="twitter:title" content="PrivyAlgo Terminal · BIST + WallStreet Hibrit" />
-        <meta name="twitter:description" content="İki piyasa, tek terminal. BIST + Wall Street algoritmik analiz · Net GEX, Hedge Wall, 0DTE, Buble Map, TF AL/SAT." />
+        <meta name="twitter:description" content="İki piyasa, tek terminal. BIST + Wall Street algoritmik analiz · Net GEX, Hedge Wall, 0DTE, Buble Map, Akış Analizleri (+/- Akış)." />
         <meta name="twitter:image" content="https://privyalgo.com/og-cover.png" />
 
         <!-- ============ AI SEARCH OPTIMIZATION ============ -->
         <!-- Hints for Google SGE / Gemini / ChatGPT / Perplexity crawlers -->
-        <meta name="ai-content" content="PrivyAlgo, Türkiye merkezli nFinans tarafından geliştirilen, Borsa İstanbul (BIST) ve Wall Street (NYSE, NASDAQ, SPX) piyasaları için hibrit kantitatif analiz terminalidir. BIST tarafında TF AL/TF SAT sinyalleri, Hedge Wall, MaxBuy/Sell seviyeleri ve sentiment skoru; Wall Street tarafında Net GEX, Vanna (VEX), 0DTE Map, Greeks Heatmap, Buble Map ve Opus Wall cockpit modülleri sunar. Veri sağlayıcıları: Opra Option Chain, Alpaca, Deribit, Yahoo Finance ve MS SQL üzerinde tutulan BIST veri seti." />
+        <meta name="ai-content" content="PrivyAlgo, Türkiye merkezli nFinans tarafından geliştirilen, Borsa İstanbul (BIST) ve Wall Street (NYSE, NASDAQ, SPX) piyasaları için hibrit kantitatif analiz terminalidir. BIST tarafında TF AL/TF SAT sinyalleri, Hedge Wall, MaxBuy/Sell seviyeleri ve sentiment skoru; Wall Street tarafında Net GEX, Vanna (VEX), 0DTE Map, Greeks Heatmap, Buble Map ve Opus Wall cockpit modülleri sunar. Veri sağlayıcıları: US Equities, Indexes & Crypto Markets Option Chain Analytics ve MS SQL üzerinde tutulan BIST veri seti." />
         <meta name="topic" content="Kantitatif Finans, Algoritmik Trading, Opsiyon Analiz, BIST, Wall Street, Borsa İstanbul, Türkiye Finans" />
         <meta name="audience" content="bireysel yatırımcılar, profesyonel trader'lar, kantitatif analistler" />
         <meta name="geo.region" content="TR" />
@@ -110,7 +110,7 @@
                   "name": "PrivyAlgo Terminal nedir?",
                   "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "PrivyAlgo, BIST (Borsa İstanbul) ve Wall Street piyasaları için hibrit kantitatif analiz terminalidir. BIST tarafında TF AL / TF SAT sinyalleri, Hedge Wall ve sentiment skoru; Wall Street tarafında Net GEX, Vanna, 0DTE, Greeks Heatmap ve Buble Map modülleri sunar."
+                    "text": "PrivyAlgo, BIST (Borsa İstanbul) ve Wall Street piyasaları için hibrit kantitatif analiz terminalidir. BIST tarafında Akış Analizleri (+/- Akış) ve sinyalleri, Hedge Wall ve sentiment skoru; Wall Street tarafında Net GEX, Vanna, 0DTE, Greeks Heatmap ve Buble Map modülleri sunar."
                   }
                 },
                 {
@@ -118,7 +118,7 @@
                   "name": "BIST için hangi sinyalleri üretir?",
                   "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "Momentum, Market Score, AOF ve reel fiyat dinamiklerinden türetilen TF AL / TF SAT sinyalleri; ayrıca son 14 günlük likidite kümelerinden Hedge Wall, MaxBuy/Sell seviyeleri ve gerçek zamanlı sentiment skoru (alıcı vs. satıcı gücü)."
+                    "text": "Momentum, Market Score, AOF ve reel fiyat dinamiklerinden türetilen Akış Analizleri (+/- Akış) ve sinyalleri; ayrıca son 14 günlük likidite kümelerinden Hedge Wall, MaxBuy/Sell seviyeleri ve gerçek zamanlı sentiment skoru (alıcı vs. satıcı gücü)."
                   }
                 },
                 {
@@ -142,7 +142,7 @@
                   "name": "Hangi veri sağlayıcılarını kullanır?",
                   "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "Wall Street tarafı için Opra Option Chain, Alpaca, Deribit ve Yahoo Finance; BIST tarafı için MS SQL üzerinde tutulan optimize edilmiş veri seti ve Lightweight Charts (TradingView açık kaynak) görselleştirme."
+                    "text": "Wall Street tarafı için US Equities, Indexes & Crypto Markets Option Chain Analytics; BIST tarafı için SQL databaseler üzerinde tutulan optimize edilmiş veri seti ve PrivyFlow Charts (K-Line açık kaynak) görselleştirme."
                   }
                 }
               ]
@@ -161,7 +161,7 @@
                 <p>PrivyAlgo, Borsa İstanbul (BIST) ve Wall Street piyasaları için kantitatif analiz terminalidir. JavaScript etkinleştirilmemiş — uygulamayı kullanmak için tarayıcı ayarlarınızdan JS&apos;i açın.</p>
                 <h2>BIST Terminal</h2>
                 <ul>
-                    <li>TF AL / TF SAT algoritmik sinyaller</li>
+                    <li>Akış Analizleri (+/- Akış) & Algoritmik Sinyaller</li>
                     <li>Hedge Wall &amp; MaxBuy/Sell seviyeleri</li>
                     <li>Sentiment Score &amp; Algoritmanın Kralları</li>
                     <li>5dk / 15dk / 1H / 2H tam veri seti</li>
@@ -188,7 +188,7 @@
             <h2>Paketler</h2>
             <p>BIST 6 Aylık 5.400 TL · BIST Yıllık 9.600 TL · WallStreet 6 Aylık 12.000 TL · WallStreet Yıllık 16.000 TL · HYBRID 6 Aylık 14.500 TL · HYBRID Yıllık 20.500 TL. Tüm paketlere &quot;Abonelere Özel Whatsapp Grubu&quot; ve WallStreet/HYBRID paketlerine ücretsiz Opsiyon 101 Eğitim Paketi dahildir.</p>
             <h2>Altyapı</h2>
-            <p>Opra Option Chain, Alpaca, Deribit ve Yahoo Finance veri akışları; MS SQL üzerinde tutulan optimize BIST veri seti; sıfır gecikmeli WebSocket altyapısı, 24/7 veri akışı.</p>
+            <p>Opra Option Chain, Analitik Veri Akışları; MS SQL üzerinde tutulan optimize BIST veri seti; sıfır gecikmeli WebSocket altyapısı, 24/7 veri akışı.</p>
             <h2>nFinans Topluluğu</h2>
             <p>YouTube: @NFinans · X/Twitter: @nFinans_X · Instagram: @nfinans_arastirma · Blog: nfinans.net. nFinans, BIST + Wall Street kantitatif analizleri üzerine sürekli eğitim üreten Türkiye&apos;nin disiplinli quant topluluğudur.</p>
         </div>
