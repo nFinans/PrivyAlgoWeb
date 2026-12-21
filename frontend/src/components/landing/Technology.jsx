@@ -9,10 +9,10 @@ export default function Technology() {
   const partners = [
     { name: "Options Chain Analytics", tag: "GEX · DEX · VEX · CHEX · Tick", market: "WS" },
     { name: "Global Markets Data", tag: "US Equities & Indexes · Snapshots", market: "WS" },
-    { name: "Deribit", tag: "Crypto Options · OI", market: "WS" },
+    { name: "BTC + ETH", tag: "Crypto Options · OI", market: "WS" },
     { name: "OHLC Data Engine", tag: "OHLC · Historical", market: "WS" },
     { name: "MS SQL · BIST", tag: "5dk / 15dk / 1H / 2H", market: "BIST" },
-    { name: "Lightweight Charts", tag: isTr ? "K-Line Charts · Açık Kaynak" : "K-Line · Open Source", market: "BIST" },
+    { name: "Privy Flow Charts Charts", tag: isTr ? "K-Line Charts · Açık Kaynak" : "K-Line · Open Source", market: "BIST" },
   ];
 
   const stats = [
