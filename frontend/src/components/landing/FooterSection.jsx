@@ -53,9 +53,9 @@ export default function FooterSection() {
             <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-amber-500 mb-3">{t("footer_status")}</div>
             <div className="rounded-lg border border-white/5 bg-black/40 p-4 space-y-2.5 font-mono text-xs">
               <div className="flex items-center justify-between"><span className="text-zinc-500">BIST · MS SQL</span><span className="flex items-center gap-2 text-teal-400"><span className="h-1.5 w-1.5 rounded-full bg-teal-400 live-dot" />{t("footer_active")}</span></div>
-              <div className="flex items-center justify-between"><span className="text-zinc-500">WS · WebSocket</span><span className="text-teal-400">{t("footer_active")}</span></div>
-              <div className="flex items-center justify-between"><span className="text-zinc-500">Opra Option Chain</span><span className="text-teal-400">{t("footer_active")}</span></div>
-              <div className="flex items-center justify-between"><span className="text-zinc-500">Alpaca · Deribit</span><span className="text-teal-400">{t("footer_active")}</span></div>
+              <div className="flex items-center justify-between"><span className="text-zinc-500">WS · High-Speed Data Feed</span><span className="text-teal-400">{t("footer_active")}</span></div>
+              <div className="flex items-center justify-between"><span className="text-zinc-500">Option Chain Analytics</span><span className="text-teal-400">{t("footer_active")}</span></div>
+              <div className="flex items-center justify-between"><span className="text-zinc-500">US Equities & Indexes · Crypto Markets BTC & ETH Option Chain</span><span className="text-teal-400">{t("footer_active")}</span></div>
             </div>
           </div>
         </div>
