@@ -7,12 +7,12 @@ export default function Technology() {
   const isTr = i18n.language === "tr" || !i18n.language?.startsWith("en");
 
   const partners = [
-    { name: "Opra Option Chain", tag: "Options Chain · Tick", market: "WS" },
-    { name: "Alpaca API", tag: "US Equities · Snapshots", market: "WS" },
+    { name: "Options Chain Analytics", tag: "GEX · DEX · VEX · CHEX · Tick", market: "WS" },
+    { name: "Global Markets Data", tag: "US Equities & Indexes · Snapshots", market: "WS" },
     { name: "Deribit", tag: "Crypto Options · OI", market: "WS" },
-    { name: "Yahoo Finance", tag: "OHLC · Historical", market: "WS" },
+    { name: "OHLC Data Engine", tag: "OHLC · Historical", market: "WS" },
     { name: "MS SQL · BIST", tag: "5dk / 15dk / 1H / 2H", market: "BIST" },
-    { name: "Lightweight Charts", tag: isTr ? "TradingView · Açık Kaynak" : "TradingView · Open Source", market: "BIST" },
+    { name: "Lightweight Charts", tag: isTr ? "K-Line Charts · Açık Kaynak" : "K-Line · Open Source", market: "BIST" },
   ];
 
   const stats = [
