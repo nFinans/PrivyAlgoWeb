@@ -148,38 +148,42 @@ iyzico_options = {
     'base_url': _clean_base_url(os.environ.get('IYZICO_BASE_URL', 'api.iyzipay.com'))
 }
 
-PLAN_ENV_MAP = {
-    "bist-6m": "IYZICO_PLAN_BIST_6M",
-    "plan_g4J6Wi1MAafMB": "IYZICO_PLAN_BIST_6M",
-    "sixMonth": "IYZICO_PLAN_BIST_6M",
-    "bist-yearly": "IYZICO_PLAN_BIST_12M",
-    "plan_JeXSEXRXPoExb": "IYZICO_PLAN_BIST_12M",
-    "yearly": "IYZICO_PLAN_BIST_12M",
-    "ws-6m": "IYZICO_PLAN_WS_6M",
-    "plan_Qbox6n2EjRRLY": "IYZICO_PLAN_WS_6M",
-    "6-aylik": "IYZICO_PLAN_WS_6M",
-    "ws-yearly": "IYZICO_PLAN_WS_12M",
-    "plan_QbVjw794ciU1n": "IYZICO_PLAN_WS_12M",
-    "yillik": "IYZICO_PLAN_WS_12M",
-    "hybrid-6m": "IYZICO_PLAN_HYBRID_6M",
-    "plan_rkyZmqPnxJXEy": "IYZICO_PLAN_HYBRID_6M",
-    "hybrid-yearly": "IYZICO_PLAN_HYBRID_12M",
-    "plan_bQSeOmkWDoRl3": "IYZICO_PLAN_HYBRID_12M",
+# 2027 Resmi Fiyat Tablosu (Sunucu Tarafı Fiyat Kilidi)
+PLAN_CATALOG = {
+    "bist-6m": ("7000", "BIST · 6 Aylık", "BIST"),
+    "plan_g4J6Wi1MAafMB": ("7000", "BIST · 6 Aylık", "BIST"),
+    "sixMonth": ("7000", "BIST · 6 Aylık", "BIST"),
+    "bist-yearly": ("12500", "BIST · Yıllık", "BIST"),
+    "plan_JeXSEXRXPoExb": ("12500", "BIST · Yıllık", "BIST"),
+    "yearly": ("12500", "BIST · Yıllık", "BIST"),
+    "ws-6m": ("15500", "WallStreet · 6 Aylık", "WallStreet"),
+    "plan_Qbox6n2EjRRLY": ("15500", "WallStreet · 6 Aylık", "WallStreet"),
+    "6-aylik": ("15500", "WallStreet · 6 Aylık", "WallStreet"),
+    "ws-yearly": ("21000", "WallStreet · Yıllık", "WallStreet"),
+    "plan_QbVjw794ciU1n": ("21000", "WallStreet · Yıllık", "WallStreet"),
+    "yillik": ("21000", "WallStreet · Yıllık", "WallStreet"),
+    "hybrid-6m": ("19000", "HYBRID-FLOWCHARTS PRO · 6 Aylık", "HYBRID-FLOWCHARTS PRO"),
+    "plan_rkyZmqPnxJXEy": ("19000", "HYBRID-FLOWCHARTS PRO · 6 Aylık", "HYBRID-FLOWCHARTS PRO"),
+    "hybrid-yearly": ("26500", "HYBRID-FLOWCHARTS PRO · Yıllık", "HYBRID-FLOWCHARTS PRO"),
+    "plan_bQSeOmkWDoRl3": ("26500", "HYBRID-FLOWCHARTS PRO · Yıllık", "HYBRID-FLOWCHARTS PRO"),
 }
 
+ENABLED_INSTALLMENTS = [1, 2, 3, 6, 9, 12]
 
-def resolve_pricing_plan_ref(plan_id: str, plan_name: str = "") -> str:
-    env_key = PLAN_ENV_MAP.get((plan_id or "").strip())
-    if not env_key:
-        low = f"{plan_id} {plan_name}".lower()
-        is_yearly = any(k in low for k in ["year", "yıl", "yil", "12"])
-        if "hybrid" in low or "hibrit" in low:
-            env_key = "IYZICO_PLAN_HYBRID_12M" if is_yearly else "IYZICO_PLAN_HYBRID_6M"
-        elif "ws" in low or "wall" in low:
-            env_key = "IYZICO_PLAN_WS_12M" if is_yearly else "IYZICO_PLAN_WS_6M"
-        elif "bist" in low:
-            env_key = "IYZICO_PLAN_BIST_12M" if is_yearly else "IYZICO_PLAN_BIST_6M"
-    return os.environ.get(env_key, "").strip() if env_key else ""
+
+def resolve_official_plan(plan_id: str, plan_name: str = ""):
+    hit = PLAN_CATALOG.get((plan_id or "").strip())
+    if hit:
+        return hit
+    low = f"{plan_id} {plan_name}".lower()
+    is_yearly = any(k in low for k in ["year", "yıl", "yil", "12", "yillik"])
+    if "hybrid" in low or "hibrit" in low or "flowchart" in low:
+        return PLAN_CATALOG["hybrid-yearly" if is_yearly else "hybrid-6m"]
+    if "ws" in low or "wall" in low:
+        return PLAN_CATALOG["ws-yearly" if is_yearly else "ws-6m"]
+    if "bist" in low:
+        return PLAN_CATALOG["bist-yearly" if is_yearly else "bist-6m"]
+    return None
 
 
 def normalize_gsm(gsm: str) -> str:
@@ -278,7 +282,7 @@ def db_list_orders() -> List[Dict[str, Optional[str]]]:
 
 def finalize_active_subscription(token: str, sub_ref: Optional[str]) -> None:
     """Ödeme onaylandığında tek seferlik olarak hesabı açar ve hoş geldin mailini gönderir."""
-    db_update_order_status(token, "Abonelik Aktif", sub_ref)
+    db_update_order_status(token, "Ödeme Başarılı", sub_ref)
     with get_db_conn() as conn:
         row = conn.execute("SELECT * FROM orders WHERE iyzico_token = ?", (token,)).fetchone()
         if not row:
@@ -328,7 +332,7 @@ def finalize_active_subscription(token: str, sub_ref: Optional[str]) -> None:
 
 @api_router.get("/")
 async def root():
-    return {"message": "PrivyAlgo Subscription API Ready"}
+    return {"message": "PrivyAlgo Payment API Ready (2027 · Installments Active)"}
 
 
 @api_router.post("/status", response_model=StatusCheck)
@@ -356,27 +360,35 @@ async def get_status_checks():
     return result
 
 
-# 1. ADIM: Abonelik Ödeme Formunu Başlatma
+# 1. ADIM: Taksitli Ödeme Formunu Başlatma (CheckoutFormInitialize)
 @api_router.post("/payment/initialize")
 async def initialize_payment(request: PaymentRequest, http_req: Request):
     try:
-        pricing_plan_ref = resolve_pricing_plan_ref(request.planId, request.planName)
-        if not pricing_plan_ref:
+        plan_info = resolve_official_plan(request.planId, request.planName)
+        if not plan_info:
             raise HTTPException(
                 status_code=400,
-                detail=f"Seçilen plan ({request.planId}) için iyzico abonelik referans kodu bulunamadı."
+                detail=f"Seçilen plan ({request.planId}) için geçerli 2027 fiyat tanımı bulunamadı."
             )
+        official_price, canonical_name, category = plan_info
 
         # Ödeme başlamadan kullanıcı adı çakışma kontrolü
-        targets, _ = get_plan_meta(request.planId, request.planName)
+        targets, _ = get_plan_meta(request.planId, canonical_name)
         ok_user, err_user = check_username_available(request.username, targets)
         if not ok_user:
             raise HTTPException(status_code=400, detail=err_user)
 
         full_address = f"{request.address}, {request.district} / {request.city}"
-        conversation_id = f"SUB-{uuid.uuid4().hex[:8]}"
+        conversation_id = f"ORD-{uuid.uuid4().hex[:8]}"
         gsm_clean = normalize_gsm(request.gsmNumber)
         tc_clean = normalize_identity(request.identityNumber)
+        now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        client_ip = (
+            (http_req.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (http_req.client.host if http_req.client else "")
+            or request.userIp
+            or "85.34.78.112"
+        )
 
         callback_url = os.environ.get(
             "IYZICO_CALLBACK_URL",
@@ -386,42 +398,61 @@ async def initialize_payment(request: PaymentRequest, http_req: Request):
         request_data = {
             "locale": "tr",
             "conversationId": conversation_id,
+            "price": official_price,
+            "paidPrice": official_price,
+            "currency": "TRY",
+            "basketId": request.planId or conversation_id,
+            "paymentGroup": "PRODUCT",
             "callbackUrl": callback_url,
-            "pricingPlanReferenceCode": pricing_plan_ref,
-            "subscriptionInitialStatus": "ACTIVE",
-            "customer": {
+            "enabledInstallments": ENABLED_INSTALLMENTS,
+            "buyer": {
+                "id": f"USR-{uuid.uuid4().hex[:8]}",
                 "name": request.name.strip(),
                 "surname": request.surname.strip(),
-                "identityNumber": tc_clean,
-                "email": request.email.strip(),
                 "gsmNumber": gsm_clean,
-                "billingAddress": {
-                    "contactName": f"{request.name.strip()} {request.surname.strip()}",
-                    "city": request.city.strip() or "Istanbul",
-                    "district": request.district.strip() or "Merkez",
-                    "country": "Turkey",
-                    "address": full_address,
-                    "zipCode": "34000",
-                },
-                "shippingAddress": {
-                    "contactName": f"{request.name.strip()} {request.surname.strip()}",
-                    "city": request.city.strip() or "Istanbul",
-                    "district": request.district.strip() or "Merkez",
-                    "country": "Turkey",
-                    "address": full_address,
-                    "zipCode": "34000",
-                },
+                "email": request.email.strip(),
+                "identityNumber": tc_clean,
+                "lastLoginDate": now_str,
+                "registrationDate": now_str,
+                "registrationAddress": full_address,
+                "ip": client_ip,
+                "city": request.city.strip() or "Istanbul",
+                "country": "Turkey",
+                "zipCode": "34000",
             },
+            "shippingAddress": {
+                "contactName": f"{request.name.strip()} {request.surname.strip()}",
+                "city": request.city.strip() or "Istanbul",
+                "country": "Turkey",
+                "address": full_address,
+                "zipCode": "34000",
+            },
+            "billingAddress": {
+                "contactName": f"{request.name.strip()} {request.surname.strip()}",
+                "city": request.city.strip() or "Istanbul",
+                "country": "Turkey",
+                "address": full_address,
+                "zipCode": "34000",
+            },
+            "basketItems": [
+                {
+                    "id": request.planId or conversation_id,
+                    "name": canonical_name,
+                    "category1": category,
+                    "itemType": "VIRTUAL",
+                    "price": official_price,
+                }
+            ],
         }
 
-        resp = iyzipay.SubscriptionCheckoutForm().create(request_data, iyzico_options)
+        resp = iyzipay.CheckoutFormInitialize().create(request_data, iyzico_options)
         result = parse_iyzico_response(resp)
 
         if result.get('status') != 'success':
-            logging.error(f"Iyzico Abonelik Baslatma Hatasi: {result}")
+            logging.error(f"Iyzico Odeme Baslatma Hatasi: {result}")
             raise HTTPException(
                 status_code=400,
-                detail=result.get('errorMessage', 'Abonelik ödeme formu başlatılamadı')
+                detail=result.get('errorMessage', 'Ödeme formu başlatılamadı')
             )
 
         token = result.get('token')
@@ -438,11 +469,11 @@ async def initialize_payment(request: PaymentRequest, http_req: Request):
             "identityNumber": tc_clean,
             "address": full_address,
             "planId": request.planId,
-            "planName": request.planName,
-            "price": request.price,
+            "planName": canonical_name,
+            "price": official_price,
             "terminal_username": request.username.strip(),
             "terminal_password": request.password.strip(),
-            "payment_status": "Abonelik Başlatıldı",
+            "payment_status": "Ödeme Başlatıldı",
             "created_at": datetime.now(timezone.utc).isoformat(),
             "iyzico_token": token,
             "subscription_ref": None,
@@ -463,7 +494,7 @@ async def initialize_payment(request: PaymentRequest, http_req: Request):
         raise HTTPException(status_code=500, detail="Sunucu tarafında bir hata oluştu")
 
 
-# 1.5 ADIM: iyzico Abonelik Formunu Gösteren Sayfa
+# 1.5 ADIM: iyzico Ödeme Formunu Gösteren Sayfa (Yedek Gömülü Form)
 @api_router.get("/payment/form/{token}", response_class=HTMLResponse)
 async def render_subscription_form(token: str):
     if not TOKEN_RE.match(token):
@@ -482,7 +513,7 @@ async def render_subscription_form(token: str):
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Güvenli Abonelik Ödemesi · PrivyAlgo</title>
+    <title>Güvenli Ödeme · PrivyAlgo</title>
     <style>
         body {{
             margin: 0; min-height: 100vh; background: #090c12; color: #e5e7eb;
@@ -503,8 +534,8 @@ async def render_subscription_form(token: str):
 <body>
     <div class="wrap">
         <div class="head">
-            <div class="badge">PRIVYALGO · İYZİCO GÜVENLİ ABONELİK</div>
-            <h1>Abonelik Ödeme Formu</h1>
+            <div class="badge">PRIVYALGO · İYZİCO GÜVENLİ ÖDEME</div>
+            <h1>Güvenli Ödeme Formu (Taksitli / Tek Çekim)</h1>
             <p>Kart bilgileriniz iyzico PCI-DSS altyapısı ile korunmaktadır.</p>
         </div>
         <div id="iyzipay-checkout-form" class="responsive"></div>
@@ -534,18 +565,17 @@ async def payment_callback(http_req: Request):
         return RedirectResponse(url="/?payment=missing_token", status_code=303)
 
     try:
-        resp = iyzipay.SubscriptionCheckoutForm().retrieve({'locale': 'tr', 'token': token}, iyzico_options)
+        resp = iyzipay.CheckoutForm().retrieve({'locale': 'tr', 'token': token}, iyzico_options)
         result = parse_iyzico_response(resp)
-        sub_data = result.get('data') or {}
-        sub_status = (sub_data.get('subscriptionStatus') or '').upper()
-        sub_ref = sub_data.get('referenceCode')
+        pay_status = (result.get('paymentStatus') or '').upper()
+        pay_ref = str(result.get('paymentId') or '')
 
-        if result.get('status') == 'success' and sub_status == 'ACTIVE':
-            finalize_active_subscription(token, sub_ref)
+        if result.get('status') == 'success' and pay_status == 'SUCCESS':
+            finalize_active_subscription(token, pay_ref)
             return RedirectResponse(url=f"/odeme-basarili?token={token}", status_code=303)
         else:
-            err_msg = result.get('errorMessage') or sub_status or 'Ödeme tamamlanamadı'
-            logging.warning(f"Abonelik Callback Basarisiz: token={token} detail={result}")
+            err_msg = result.get('errorMessage') or pay_status or 'Ödeme tamamlanamadı'
+            logging.warning(f"Odeme Callback Basarisiz: token={token} detail={result}")
             db_update_order_status(token, f"Başarısız ({err_msg[:40]})")
             safe_err = html.escape(str(err_msg))
             return HTMLResponse(
@@ -566,31 +596,33 @@ async def payment_callback(http_req: Request):
 @api_router.post("/payment/verify")
 async def verify_payment(data: VerifyPaymentRequest):
     try:
-        resp = iyzipay.SubscriptionCheckoutForm().retrieve(
+        resp = iyzipay.CheckoutForm().retrieve(
             {'locale': 'tr', 'token': data.token},
             iyzico_options
         )
         result = parse_iyzico_response(resp)
-        sub_data = result.get('data') or {}
-        sub_status = (sub_data.get('subscriptionStatus') or '').upper()
-        sub_ref = sub_data.get('referenceCode')
+        pay_status = (result.get('paymentStatus') or '').upper()
+        pay_ref = str(result.get('paymentId') or '')
 
-        if result.get('status') == 'success' and sub_status == 'ACTIVE':
-            finalize_active_subscription(data.token, sub_ref)
+        if result.get('status') == 'success' and pay_status == 'SUCCESS':
+            finalize_active_subscription(data.token, pay_ref)
             return {
                 "status": "success",
-                "subscriptionReferenceCode": sub_ref,
-                "message": "Abonelik onaylandı, hesabınız oluşturuldu ve giriş bilgileriniz e-posta adresinize gönderildi."
+                "paymentId": pay_ref,
+                "subscriptionReferenceCode": pay_ref,
+                "installment": result.get("installment"),
+                "paidPrice": result.get("paidPrice"),
+                "message": "Ödemeniz onaylandı, hesabınız oluşturuldu ve giriş bilgileriniz e-posta adresinize gönderildi."
             }
         return {
             "status": "failure",
-            "message": result.get("errorMessage") or "Abonelik henüz tamamlanmadı veya başarısız."
+            "message": result.get("errorMessage") or "Ödeme henüz tamamlanmadı veya başarısız."
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# 4. ADIM: Otomatik Yenileme Webhook Alıcısı
+# 4. ADIM: Mevcut Abonelik Yenileme Webhook Alıcısı (Eski Aboneler İçin Korundu)
 @api_router.post("/payment/iyzico-webhook")
 async def iyzico_subscription_webhook(http_req: Request):
     try:
