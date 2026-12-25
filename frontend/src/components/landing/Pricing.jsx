@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 export default function Pricing() {
   const { t, i18n } = useTranslation();
   const isTr = i18n.language === "tr" || !i18n.language?.startsWith("en");
-  
+
   const [active, setActive] = useState("bist");
   const [openPlan, setOpenPlan] = useState(null);
 
@@ -15,9 +15,9 @@ export default function Pricing() {
     {
       id: "bist-6m", market: "BIST", planId: "plan_g4J6Wi1MAafMB", url: "#",
       name: isTr ? "BIST · 6 Aylık" : "BIST · 6 Months",
-      tagline: isTr ? "Premium Plan · 6 Ay yenilenir" : "Premium Plan · Renews every 6 months",
-      price: "5.400", oldPrice: "7.200", currency: "TL", period: isTr ? "6 ay" : "6 mo", note: isTr ? "KDV Dahil" : "VAT Inc.",
-      featured: false, badge: isTr ? "%25 Avantaj" : "25% Off", cta: t("pricing_buy_btn"),
+      tagline: isTr ? "Premium Plan · 6 Aylık Erişim" : "Premium Plan · 6-Month Access",
+      price: "7.000", oldPrice: "9.500", currency: "TL", period: isTr ? "6 ay" : "6 mo", note: isTr ? "KDV Dahil · Taksit İmkanı" : "VAT Inc.",
+      featured: false, badge: isTr ? "%26 Avantaj" : "26% Off", cta: t("pricing_buy_btn"),
       features: [
         isTr ? "5-15-60-120 dk. periyotlarda tam veri seti" : "Full data set in 5-15-60-120 min periods",
         isTr ? "Sentiment & Oynaklık Analizleri" : "Sentiment & Volatility Analyses",
@@ -33,9 +33,9 @@ export default function Pricing() {
     {
       id: "bist-yearly", market: "BIST", planId: "plan_JeXSEXRXPoExb", url: "#",
       name: isTr ? "BIST · Yıllık" : "BIST · Yearly",
-      tagline: isTr ? "Premium+ Plan · Yıllık yenilenir" : "Premium+ Plan · Renews Yearly",
-      price: "9.600", oldPrice: "14.400", currency: "TL", period: isTr ? "12 ay" : "12 mo", note: isTr ? "KDV Dahil" : "VAT Inc.",
-      featured: true, badge: isTr ? "%33 Tanışma Bonusu" : "33% Welcome Bonus", cta: t("pricing_buy_btn"),
+      tagline: isTr ? "Premium+ Plan · 12 Aylık Erişim" : "Premium+ Plan · 12-Month Access",
+      price: "12.500", oldPrice: "18.500", currency: "TL", period: isTr ? "12 ay" : "12 mo", note: isTr ? "KDV Dahil · Taksit İmkanı" : "VAT Inc.",
+      featured: true, badge: isTr ? "%32 Avantaj" : "32% Off", cta: t("pricing_buy_btn"),
       features: [
         isTr ? "5-15-60-120 dk. periyotlarda tam veri seti" : "Full data set in 5-15-60-120 min periods",
         isTr ? "Sentiment & Oynaklık Analizleri" : "Sentiment & Volatility Analyses",
@@ -45,7 +45,7 @@ export default function Pricing() {
         isTr ? "Hedge Wall & MaxBuy/Sell seviyeleri" : "Hedge Wall & MaxBuy/Sell levels",
         isTr ? "Sentiment Skorlaması & Algoritmanın Kralları" : "Sentiment Scoring & Kings of the Algorithm",
         isTr ? "Özel Haftalık Bülten" : "Exclusive Weekly Newsletter",
-        { t: isTr ? "1 Yıllık TradingView & Privy Flow Charts PremiumAlgo Paketi" : "1-Year TradingView PremiumAlgo Package", trend: true },
+        { t: isTr ? "1 Yıllık TradingView PremiumAlgo Paketi" : "1-Year TradingView PremiumAlgo Package", trend: true },
         { t: isTr ? "Abonelere Özel Destek Grubu" : "Subscribers-Only Support Group", chat: true },
       ],
     },
@@ -56,14 +56,14 @@ export default function Pricing() {
       id: "ws-6m", market: "WALLSTREET", planId: "plan_Qbox6n2EjRRLY", url: "#",
       name: isTr ? "WallStreet · 6 Aylık" : "WallStreet · 6 Months",
       tagline: isTr ? "Yarım sezon · Kurumsal odak" : "Half season · Institutional focus",
-      price: "12.000", currency: "TRY", period: isTr ? "6 ay" : "6 mo", note: isTr ? "KDV Dahil" : "VAT Inc.",
-      featured: false, cta: t("pricing_buy_btn"),
+      price: "15.500", oldPrice: "20.500", currency: "TL", period: isTr ? "6 ay" : "6 mo", note: isTr ? "KDV Dahil · Taksit İmkanı" : "VAT Inc.",
+      featured: false, badge: isTr ? "%24 Avantaj" : "24% Off", cta: t("pricing_buy_btn"),
       features: [
         isTr ? "Opus Wall & Cockpit — Net GEX, Vanna, rejim" : "Opus Wall & Cockpit — Net GEX, Vanna, regime",
         isTr ? "Greeks Heatmap — vade yapısı & duvarlar" : "Greeks Heatmap — term structure & walls",
         isTr ? "0DTE Map — gün içi gamma & volatilite patlamaları" : "0DTE Map — intraday gamma & vol bursts",
         isTr ? "Gex Buble Map — Likidite balonları & Akış Yoğunlukları" : "Bubble Map — Liquidity bubbles & flow intensity",
-        isTr ? "Option Chain · Global Markets Data · Crypto Markets Option Analitikleri" : "US Equites & Indexes· Crrypto Markets Option Analytics",
+        isTr ? "Option Chain · Global Markets Data · Crypto Markets Option Analitikleri" : "US Equities & Indexes · Crypto Markets Option Analytics",
         isTr ? "Yüksek hızlı analitik veri mimarisi" : "High-speed analytical data architecture",
         { t: isTr ? "Abonelere Özel Destek Grubu" : "Subscribers-Only Support Group", chat: true },
       ],
@@ -72,14 +72,14 @@ export default function Pricing() {
       id: "ws-yearly", market: "WALLSTREET", planId: "plan_QbVjw794ciU1n", url: "#",
       name: isTr ? "WallStreet · Yıllık" : "WallStreet · Yearly",
       tagline: isTr ? "Tam sezon · En çok tercih edilen" : "Full season · Most preferred",
-      price: "16.000", currency: "TRY", period: isTr ? "12 ay" : "12 mo", note: isTr ? "KDV Dahil" : "VAT Inc.",
+      price: "21.000", oldPrice: "31.500", currency: "TL", period: isTr ? "12 ay" : "12 mo", note: isTr ? "KDV Dahil · Taksit İmkanı" : "VAT Inc.",
       featured: true, badge: isTr ? "%33 Tasarruf" : "33% Savings", cta: t("pricing_buy_btn"),
       features: [
         isTr ? "Opus Wall & Cockpit — Net GEX, Vanna, rejim" : "Opus Wall & Cockpit — Net GEX, Vanna, regime",
         isTr ? "Greeks Heatmap — vade yapısı & duvarlar" : "Greeks Heatmap — term structure & walls",
         isTr ? "0DTE Map — gün içi gamma & vol patlamaları" : "0DTE Map — intraday gamma & vol bursts",
         isTr ? "Gex Buble Map — Likidite balonları & Akış Yoğunlukları" : "Bubble Map — Liquidity bubbles & flow intensity",
-        isTr ? "Option Chain · Global Markets Data · Crypto Option Analitikleri" : "US Equites & Indexes· Crrypto Markets Option Analytics",
+        isTr ? "Option Chain · Global Markets Data · Crypto Option Analitikleri" : "US Equities & Indexes · Crypto Option Analytics",
         isTr ? "Yüksek hızlı analitik veri mimarisi" : "High-speed analytical data architecture",
         { t: isTr ? "Abonelere Özel Destek Grubu" : "Subscribers-Only Support Group", chat: true },
         isTr ? "Öncelikli destek & erken erişim" : "Priority support & early access",
@@ -90,11 +90,12 @@ export default function Pricing() {
   const HYBRID_PLANS = [
     {
       id: "hybrid-6m", market: "HYBRID", planId: "plan_rkyZmqPnxJXEy", url: "#",
-      name: isTr ? "HYBRID · 6 Aylık" : "HYBRID · 6 Months",
-      tagline: isTr ? "BIST + WallStreet · Tek paket" : "BIST + WallStreet · Single package",
-      price: "14.500", currency: "TL", period: isTr ? "6 ay" : "6 mo", note: isTr ? "KDV Dahil" : "VAT Inc.",
-      featured: false, badge: isTr ? "%18 Tasarruf" : "18% Savings", cta: t("pricing_buy_btn"),
+      name: isTr ? "HYBRID-FLOWCHARTS PRO · 6 Aylık" : "HYBRID-FLOWCHARTS PRO · 6 Months",
+      tagline: isTr ? "BIST + WallStreet + FlowCharts Pro · Tek paket" : "BIST + WallStreet + FlowCharts Pro · Single package",
+      price: "19.000", oldPrice: "25.500", currency: "TL", period: isTr ? "6 ay" : "6 mo", note: isTr ? "KDV Dahil · Taksit İmkanı" : "VAT Inc.",
+      featured: false, badge: isTr ? "%25 Avantaj" : "25% Off", cta: t("pricing_buy_btn"),
       features: [
+        { t: isTr ? "Privy FlowCharts Pro (charts.privyalgo.com) 6 Aylık Tam Erişim" : "6-Month Full Access to Privy FlowCharts Pro", trend: true },
         isTr ? "BIST Terminal — Sentiment, Market Skorları, Hedge Wall" : "BIST Terminal — Sentiment, Market Scores, Hedge Wall",
         isTr ? "WallStreet Terminal — Opus Wall, Net GEX, Vanna" : "WallStreet Terminal — Opus Wall, Net GEX, Vanna",
         isTr ? "5-15-60-120 dk. tam BIST veri seti" : "5-15-60-120 min full BIST data set",
@@ -107,18 +108,18 @@ export default function Pricing() {
     },
     {
       id: "hybrid-yearly", market: "HYBRID", planId: "plan_bQSeOmkWDoRl3", url: "#",
-      name: isTr ? "HYBRID · Yıllık" : "HYBRID · Yearly",
-      tagline: isTr ? "BIST + WallStreet · En avantajlı" : "BIST + WallStreet · Most advantageous",
-      price: "20.500", currency: "TL", period: isTr ? "12 ay" : "12 mo", note: isTr ? "KDV Dahil" : "VAT Inc.",
-      featured: true, badge: isTr ? "%30+ Tasarruf" : "30%+ Savings", cta: t("pricing_buy_btn"),
+      name: isTr ? "HYBRID-FLOWCHARTS PRO · Yıllık" : "HYBRID-FLOWCHARTS PRO · Yearly",
+      tagline: isTr ? "BIST + WallStreet + FlowCharts Pro · En avantajlı" : "BIST + WallStreet + FlowCharts Pro · Most advantageous",
+      price: "26.500", oldPrice: "39.500", currency: "TL", period: isTr ? "12 ay" : "12 mo", note: isTr ? "KDV Dahil · Taksit İmkanı" : "VAT Inc.",
+      featured: true, badge: isTr ? "%33 Tasarruf" : "33% Savings", cta: t("pricing_buy_btn"),
       features: [
+        { t: isTr ? "1 Yıllık Privy FlowCharts Pro & TradingView PremiumAlgo Paketi" : "1-Year Privy FlowCharts Pro & TradingView PremiumAlgo Package", trend: true },
         isTr ? "BIST Terminal — Sentiment, Market Skorları, Hedge Wall" : "BIST Terminal — Sentiment, Market Scores, Hedge Wall",
         isTr ? "WallStreet Terminal — Opus Wall, Net GEX, Vanna" : "WallStreet Terminal — Opus Wall, Net GEX, Vanna",
         isTr ? "5-15-60-120 dk. tam BIST veri seti" : "5-15-60-120 min full BIST data set",
         isTr ? "0DTE Map · Greeks Heatmap · Buble Map" : "0DTE Map · Greeks Heatmap · Bubble Map",
-        isTr ? "Option Chain · Global Markets Data · Crypto Markets Option Analitikleri" : "US Equites & Indexes· Crrypto Markets Option Analytics",
+        isTr ? "Option Chain · Global Markets Data · Crypto Markets Option Analitikleri" : "US Equities & Indexes · Crypto Markets Option Analytics",
         isTr ? "Özel Haftalık BIST + WallStreet Bülteni" : "Exclusive Weekly BIST + WS Newsletter",
-        { t: isTr ? "1 Yıllık TradingView & Privy Flow Charts PremiumAlgo Paketi" : "1-Year TradingView PremiumAlgo Package", trend: true },
         { t: isTr ? "Abonelere Özel Destek Grubu" : "Subscribers-Only Support Group", chat: true },
         { t: isTr ? "Opsiyon 101 (Guide) Eğitim Paketi (Ücretsiz)" : "Options 101 (Guide) Training Package (Free)", sparkle: true },
         isTr ? "Öncelikli destek & erken erişim" : "Priority support & early access",
@@ -149,7 +150,7 @@ export default function Pricing() {
             <span className="text-amber-400 text-glow-amber">{t("pricing_title_2")}</span>
           </h2>
           <p className="mt-5 text-zinc-400 text-base md:text-lg max-w-2xl mx-auto">
-            {t("pricing_desc_1")} <span className="text-amber-400 font-medium">HYBRID</span> {t("pricing_desc_2")}
+            {t("pricing_desc_1")} <span className="text-amber-400 font-medium">HYBRID-FLOWCHARTS PRO</span> {t("pricing_desc_2")}
           </p>
         </div>
 
@@ -234,14 +235,14 @@ function PlanCard({ plan, accent, accentSecondary, isTr, onBuy }) {
           <h3 className="mt-2 font-mono font-bold text-2xl md:text-3xl text-white">{plan.name}</h3>
         </div>
         {plan.badge && (
-          <span className="font-mono text-[10px] uppercase tracking-[0.18em] border px-2.5 py-1 rounded-full" style={{ color: accent, borderColor: `${accent}55`, background: `${accent}12` }}>
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] border px-2.5 py-1 rounded-full whitespace-nowrap" style={{ color: accent, borderColor: `${accent}55`, background: `${accent}12` }}>
             {plan.badge}
           </span>
         )}
       </div>
 
-      <div className="mt-7 pb-7 border-b border-white/5 flex items-baseline gap-2">
-        {plan.oldPrice && <span className="font-mono text-sm text-zinc-600 line-through mr-1">{plan.oldPrice} {plan.currency}</span>}
+      <div className="mt-7 pb-7 border-b border-white/5 flex flex-wrap items-baseline gap-2">
+        {plan.oldPrice && <span className="font-mono text-sm text-zinc-500 line-through mr-1">{plan.oldPrice} {plan.currency}</span>}
         <span className="font-mono font-black text-5xl md:text-6xl tracking-tighter" style={{ color: isFeatured ? accent : "#fff", textShadow: isFeatured ? `0 0 20px ${accent}55` : "none" }}>{plan.price}</span>
         <span className="font-mono text-base text-zinc-400">{plan.currency}</span>
         <span className="ml-auto font-mono text-[11px] uppercase tracking-[0.18em] text-zinc-500">/ {plan.period} · {plan.note}</span>
